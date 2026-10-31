@@ -22,7 +22,7 @@ const getQuoteRTUrl = async (): Promise<string | null> => {
 
 let latestTweetId: string | null = null;
 let latestNoteId: string | null = null;
-let syncTimeout: NodeJS.Timeout | null = null;
+let syncTimeout: ReturnType<typeof setTimeout> | null = null;
 let lastOptions: any = null;
 
 const trySyncIds = () => {
