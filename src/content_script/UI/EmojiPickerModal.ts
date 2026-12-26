@@ -11,6 +11,7 @@ export type Emoji = {
 
 let cachedEmojis: Emoji[] | null = null;
 let emojiPickerModal: HTMLDivElement | null = null;
+let lastEmojiTriggerButton: HTMLDivElement | null = null;
 
 export const fetchEmojis = async (): Promise<Emoji[]> => {
   if (cachedEmojis) return cachedEmojis;
@@ -28,6 +29,38 @@ export const fetchEmojis = async (): Promise<Emoji[]> => {
   }
 };
 
+const findTweetTextarea = (): HTMLElement | null => {
+  const textareaSelector = 'div[data-testid="tweetTextarea_0"], textarea[aria-multiline="true"]';
+
+  // ツリー投稿など複数の入力欄がある場合は、現在フォーカス中の入力欄を最優先する
+  const activeElement = document.activeElement as HTMLElement | null;
+  if (
+    activeElement &&
+    activeElement.matches(textareaSelector) &&
+    activeElement.closest('[data-composer], form, [data-slot="xds-modal-body"], div[role="dialog"]')
+  ) {
+    return activeElement;
+  }
+
+  // 直近に絵文字ピッカーを開いたコンポーザー内の入力欄を優先する
+  if (lastEmojiTriggerButton && document.contains(lastEmojiTriggerButton)) {
+    // closest() に複数セレクタを渡すと内側の要素(form等)が返るため、モーダル全体を優先して個別に探索する
+    const composerRoot =
+      lastEmojiTriggerButton.closest('[data-slot="xds-modal-body"]') ??
+      lastEmojiTriggerButton.closest('div[role="dialog"]') ??
+      lastEmojiTriggerButton.closest('[data-composer]') ??
+      lastEmojiTriggerButton.closest('form');
+    const scopedTextarea = composerRoot?.querySelector(textareaSelector) as HTMLElement | null;
+    if (scopedTextarea) return scopedTextarea;
+  }
+
+  // モーダルが開いている場合はモーダル内の入力欄を優先する
+  const modalTextarea = document.querySelector('div[role="dialog"] div[data-testid="tweetTextarea_0"], [data-slot="xds-modal-body"] textarea[aria-multiline="true"]') as HTMLElement | null;
+  if (modalTextarea) return modalTextarea;
+
+  return document.querySelector(textareaSelector) as HTMLElement | null;
+};
+
 const insertTextToTweetTextarea = (text: string) => {
   let textarea: HTMLElement | null = null;
   const renoteTextarea = document.getElementById('misskey-renote-textarea') as HTMLTextAreaElement | null;
@@ -35,7 +68,7 @@ const insertTextToTweetTextarea = (text: string) => {
   if (renoteTextarea && renoteTextarea.offsetParent !== null) {
       textarea = renoteTextarea;
   } else {
-      textarea = document.querySelector('div[data-testid="tweetTextarea_0"]') as HTMLElement | null;
+      textarea = findTweetTextarea();
   }
 
   if (!textarea) return;
@@ -43,9 +76,21 @@ const insertTextToTweetTextarea = (text: string) => {
   textarea.focus();
 
   if (textarea instanceof HTMLTextAreaElement) {
-      const start = textarea.selectionStart;
-      const end = textarea.selectionEnd;
-      textarea.setRangeText(text, start, end, 'end');
+      // React制御下のtextareaでも状態が更新されるように execCommand を優先し、失敗時はネイティブsetterを使用する
+      if (typeof document.execCommand === 'function' && document.execCommand('insertText', false, text)) {
+        return;
+      }
+      const start = textarea.selectionStart ?? textarea.value.length;
+      const end = textarea.selectionEnd ?? textarea.value.length;
+      const nextValue = textarea.value.slice(0, start) + text + textarea.value.slice(end);
+      const nativeSetter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set;
+      if (nativeSetter) {
+        nativeSetter.call(textarea, nextValue);
+      } else {
+        textarea.value = nextValue;
+      }
+      const nextPos = start + text.length;
+      textarea.setSelectionRange(nextPos, nextPos);
       textarea.dispatchEvent(new Event('input', { bubbles: true }));
       return;
   }
@@ -285,6 +330,7 @@ const createEmojiPickerModal = () => {
 };
 
 export const showEmojiPickerModal = (emojiButton: HTMLDivElement) => {
+  lastEmojiTriggerButton = emojiButton;
   if (!emojiPickerModal) emojiPickerModal = createEmojiPickerModal();
 
   if (!isShowingEmojiPickerModal()) document.body.appendChild(emojiPickerModal);

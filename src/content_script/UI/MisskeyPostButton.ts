@@ -54,7 +54,12 @@ export const createMisskeyPostButton = (tweetToMisskeyFunc: () => Promise<void>,
 
 export const syncDisableState = (tweetButton: HTMLElement, misskeybutton: HTMLButtonElement) => {
   const syncOpacity = () => {
-    const isDisabled = parseFloat(window.getComputedStyle(tweetButton).opacity) != 1;
+    // 旧UIの opacity 判定に加え、新UIの disabled / aria-disabled 属性にも対応する
+    const isDisabled =
+      (tweetButton as HTMLButtonElement).disabled ||
+      tweetButton.hasAttribute('disabled') ||
+      tweetButton.getAttribute('aria-disabled') === 'true' ||
+      parseFloat(window.getComputedStyle(tweetButton).opacity) != 1;
     if (isDisabled) {
       misskeybutton.disabled = true;
       misskeybutton.style.opacity = '0.5';
@@ -69,7 +74,12 @@ export const syncDisableState = (tweetButton: HTMLElement, misskeybutton: HTMLBu
   const observer = new MutationObserver(mutations => {
     mutations.forEach(mutation => {
         if (mutation.type !== 'attributes') return;
-        if (mutation.attributeName !== 'class') return;
+        if (
+          mutation.attributeName !== 'class' &&
+          mutation.attributeName !== 'disabled' &&
+          mutation.attributeName !== 'aria-disabled' &&
+          mutation.attributeName !== 'style'
+        ) return;
         syncOpacity();
     });
   })
