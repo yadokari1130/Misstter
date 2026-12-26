@@ -6,7 +6,7 @@ import { createMisskeyImageOptionButton } from "../UI/ImageFlagButton"
 // DeckではTwitterCrawlerがそのまま使用可能
 import { tweetToMisskey } from '../System/TwitterCrawler';
 import { createEmojiPickerButton, emojiPickerButtonClassName } from "../UI/EmojiPickerButton";
-import { getCW, getLocalOnly, getScope, getSensitive, getServer, getToken } from "../System/StorageReader"
+import { getCW, getLocalOnly, getScope, getSelfReply, getSensitive, getServer, getToken } from "../System/StorageReader"
 import { createLocalOnlyButton, localOnlyButtonClassName } from "../UI/LocalOnlyButton";
 import { fetchEmojis } from '../UI/EmojiPickerModal';
 
@@ -77,6 +77,10 @@ const foundTweetButtonHandler = async (tweetButton: HTMLElement) => {
   
   const isReplyButton = REPLY_BUTTON_LABELS.indexOf(tweetButton.innerText) !== -1;
   if (isReplyButton) {
+    const selfReplyEnabled = await getSelfReply();
+    // セルフリプライ設定がオフの場合はバックエンドAPIへ問い合わせずボタンを非表示にする
+    if (!selfReplyEnabled) return;
+
     const replyTweetId = getReplyTweetId();
     if (replyTweetId) {
       try {

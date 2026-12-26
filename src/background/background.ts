@@ -9,11 +9,17 @@ browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message.type == 'saveLinkPair') {
-    return saveLinkPair(message.twitterId, message.misskeyId, message.options);
+    return browser.storage.sync.get(['misskey_self_reply']).then((result) => {
+      if (!result?.misskey_self_reply) return;
+      return saveLinkPair(message.twitterId, message.misskeyId, message.options);
+    });
   }
 
   if (message.type === 'getLinkPair') {
-    return getMisskeyIdByTwitterId(message.twitterId, message.options);
+    return browser.storage.sync.get(['misskey_self_reply']).then((result) => {
+      if (!result?.misskey_self_reply) return null;
+      return getMisskeyIdByTwitterId(message.twitterId, message.options);
+    });
   }
 
 

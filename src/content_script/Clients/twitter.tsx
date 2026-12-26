@@ -4,7 +4,7 @@ import { REPLY_BUTTON_LABELS } from '../../common/constants';
 import { createScopeButton, scopeButtonClassName } from "../UI/ScopeButton"
 import { createMisskeyPostButton, misskeyButtonClassName, syncDisableState } from "../UI/MisskeyPostButton"
 import { createMisskeyImageOptionButton } from "../UI/ImageFlagButton"
-import { getCW, getLocalOnly, getScope, getSensitive, getServer, getToken } from "../System/StorageReader"
+import { getCW, getLocalOnly, getScope, getSelfReply, getSensitive, getServer, getToken } from "../System/StorageReader"
 import { createLocalOnlyButton, localOnlyButtonClassName } from "../UI/LocalOnlyButton";
 import {createRenoteButton, renoteButtonClassName} from "../UI/RenoteButton";
 import { createEmojiPickerButton, emojiPickerButtonClassName } from "../UI/EmojiPickerButton";
@@ -215,6 +215,7 @@ const foundTweetButtonHandler = async (tweetButton: HTMLElement) => {
 
   const composerRoot = getComposerRoot(tweetButton);
   const buttonText = tweetButton.innerText.trim();
+  const selfReplyEnabled = await getSelfReply();
 
   let replyTweetId: string | null = null;
   
@@ -229,8 +230,13 @@ const foundTweetButtonHandler = async (tweetButton: HTMLElement) => {
     await browser.storage.local.remove("misskey_last_reply_url");
   }
 
+  if (!selfReplyEnabled) {
+    // セルフリプライ設定がオフの場合はバックエンドAPIへ問い合わせず、リプライ時はボタンを非表示にする
+    if (isReplyButton || replyTweetId) return;
+  }
+
   let replyMisskeyId: string | undefined = undefined;
-  if (replyTweetId) {
+  if (selfReplyEnabled && replyTweetId) {
     try {
       const [token, server] = await Promise.all([getToken(), getServer()]);
       const misskeyId = await browser.runtime.sendMessage({
@@ -250,7 +256,7 @@ const foundTweetButtonHandler = async (tweetButton: HTMLElement) => {
     }
   }
   
-  if (isReplyButton && !replyMisskeyId) {
+  if (selfReplyEnabled && isReplyButton && !replyMisskeyId) {
     // URL更新や親ポスト描画より先に発火した可能性があるため再試行を許可する
     tweetButton.removeAttribute('data-misskey-button-handled');
     console.warn('[Misstter] 返信先ポストのIDを取得できなかったため後で再試行します');

@@ -58,3 +58,11 @@ export const getLocalOnly = async () => {
     })
   })
 }
+
+export const getSelfReply = async () => {
+  return await new Promise<boolean>((resolve, reject) => {
+    browser.storage.sync.get(['misskey_self_reply']).then((result) => {
+      resolve(result?.misskey_self_reply ?? false)
+    })
+  })
+}
