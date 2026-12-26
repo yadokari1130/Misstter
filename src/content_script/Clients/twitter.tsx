@@ -423,9 +423,11 @@ const createZoomedEmojiContainer = () => {
   zoomedEmojiContainer.style.boxShadow = '0 4px 12px rgba(0,0,0,0.15)';
   
   const img = document.createElement('img');
-  img.style.height = '10em';
-  img.style.maxWidth = '90vw';
-  img.style.maxHeight = '90vh';
+  img.style.display = 'block';
+  img.style.width = 'auto';
+  img.style.height = '5em';
+  img.style.maxWidth = 'min(240px, 90vw)';
+  img.style.maxHeight = 'min(120px, 90vh)';
   img.style.objectFit = 'contain';
   zoomedEmojiContainer.appendChild(img);
   
